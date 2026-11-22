@@ -67,7 +67,7 @@ try {
 | ${name} (${r.mode}) | ${impls.join(' | ')} | ${ratios.map(i => i + ' / Razor').join(' | ')} |`);
     console.log(`|---|${impls.map(() => '--:').join('|')}|${ratios.map(() => '--:').join('|')}|`);
     for (const [label, key] of metrics)
-      console.log(`| ${label} | ${impls.map(i => ms(c[key][i])).join(' | ')} | ${ratios.map(i => (c[key][i] / c[key].Razor).toFixed(2) + 'x').join(' | ')} |`);
+      console.log(`| ${label} | ${impls.map(i => ms(c[key][i])).join(' | ')} | ${ratios.map(i => c[key].Razor > 0 ? (c[key][i] / c[key].Razor).toFixed(2) + 'x' : 'n/a').join(' | ')} |`);
     console.log(`
 DOM nodes: ${impls.map(i => `${i} ${c.domNodes[i]}`).join('; ')}`);
   }
