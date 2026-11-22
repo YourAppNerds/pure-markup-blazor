@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
-  <!-- Table 1,000 rows in the browser: Razor (Baseline) vs PureMarkup, through the real WebAssembly renderer and DOM.
+  <!-- Table 1,000 rows and Page ~200 lines in the browser: Razor (Baseline) vs PureMarkup, through the real WebAssembly
+       renderer and DOM.
        Run: node benchmarks/wasm-bench.mjs -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -11,6 +12,6 @@
     <ProjectReference Include="..\..\src\PureMarkup.Blazor.Generators\PureMarkup.Blazor.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\Baseline\Baseline.csproj" />
     <!-- The same markup pages BenchmarkDotNet measures on the server. -->
-    <Compile Include="..\PureMarkup.Blazor.Benchmarks\BenchMarkup.cs;..\PureMarkup.Blazor.Benchmarks\MarkupTable1000.cs" LinkBase="Shared" />
+    <Compile Include="..\PureMarkup.Blazor.Benchmarks\BenchMarkup.cs;..\PureMarkup.Blazor.Benchmarks\MarkupTable1000*.cs;..\PureMarkup.Blazor.Benchmarks\MarkupPage200*.cs" LinkBase="Shared" />
   </ItemGroup>
 </Project>

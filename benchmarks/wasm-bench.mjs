@@ -1,8 +1,8 @@
-// WebAssembly render benchmark: Table 1,000 rows, Razor vs PureMarkup, in headless Chromium.
+// WebAssembly render benchmark: Table 1,000 rows and Page ~200 lines, Razor vs PureMarkup, in headless Chromium.
 //   1. dotnet publish benchmarks/WasmBench -c Release (trimmed; --aot adds RunAOTCompilation, needs the wasm-tools workload);
 //   2. serves the published wwwroot from a small static server (no compression, application/wasm);
 //   3. opens the page with Playwright and prints the JSON the page writes to #results, plus a Markdown table.
-// Usage: node benchmarks/wasm-bench.mjs [--aot] [--no-publish] [--rounds 7] [--warmup 10] [--iterations 30]
+// Usage: node benchmarks/wasm-bench.mjs [--aot] [--no-publish] [--rounds 7] [--warmup 10] [--iterations 30] [--case Table1000,Page200]
 // Needs the .NET 10 SDK and Playwright (cd samples/WebApp && npm ci && npx playwright install chromium).
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/?rounds=${arg('--rounds', 7)}&warmup=${arg('--warmup', 10)}&iterations=${arg('--iterations', 30)}`;
+const url = `http://127.0.0.1:${server.address().port}/?rounds=${arg('--rounds', 7)}&warmup=${arg('--warmup', 10)}&iterations=${arg('--iterations', 30)}${args.includes('--case') ? '&case=' + arg('--case') : ''}`;
 
 const require = createRequire(path.join(repo, 'samples', 'WebApp', 'package.json'));
 const { chromium } = require('playwright');
@@ -56,11 +56,21 @@ try {
   r.mode = aot ? 'AOT' : 'interpreter';
   console.log(JSON.stringify(r, null, 2));
   const ms = us => (us / 1000).toFixed(2) + ' ms';
-  const row = (label, m) => `| ${label} | ${ms(m.Razor)} | ${ms(m.Markup)} | ${(m.Markup / m.Razor).toFixed(2)}x |`;
-  console.log(`\n| Table 1,000 rows (${r.mode}) | Razor | Markup | Ratio |\n|---|--:|--:|--:|`);
-  console.log(row('Re-render (build + diff + DOM)', r.rerenderUs));
-  console.log(row('BuildRenderTree only', r.buildRenderTreeUs));
-  console.log(row('First render (+ DOM)', r.firstRenderUs));
+  const metrics = [['Re-render (build + diff + DOM)', 'rerenderUs'], ['BuildRenderTree only', 'buildRenderTreeUs'],
+    ['First render (+ DOM)', 'firstRenderUs'], ['BuildRenderTree, new builder', 'firstBuildUs'], ['First render, first round', 'firstRenderColdUs']];
+  for (const name of ['Table1000', 'Page200']) {
+    const c = r[name];
+    if (!c) continue;
+    const impls = Object.keys(c.rerenderUs);
+    const ratios = impls.slice(1);
+    console.log(`
+| ${name} (${r.mode}) | ${impls.join(' | ')} | ${ratios.map(i => i + ' / Razor').join(' | ')} |`);
+    console.log(`|---|${impls.map(() => '--:').join('|')}|${ratios.map(() => '--:').join('|')}|`);
+    for (const [label, key] of metrics)
+      console.log(`| ${label} | ${impls.map(i => ms(c[key][i])).join(' | ')} | ${ratios.map(i => (c[key][i] / c[key].Razor).toFixed(2) + 'x').join(' | ')} |`);
+    console.log(`
+DOM nodes: ${impls.map(i => `${i} ${c.domNodes[i]}`).join('; ')}`);
+  }
 } finally {
   await browser.close();
   server.close();
