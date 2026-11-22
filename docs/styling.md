@@ -61,7 +61,10 @@ Div().Class("raw").Class(CardCss.Card).Set(CardCss.Progress, Percent(40))   // c
   properties or static initializers of other types in the project. APIs are matched by name; not seen: code inside other
   assemblies, virtual or interface calls, delegates passed in, reflection. A `Preset<T>` in an ordinary class also counts that
   class's static initializers.
-- Also `.Nest`, `.Is`, `.Before`, `.Container`, `.Supports`, `Css.Global`, `Css.FontFace`, `Css.ImportLayer`, and `.Style(s => ...)` inline.
+- Also `.Nest`, `.Is`, `.Before`, `.Container`, `.Supports`, `Css.Global`, `Css.FontFace`, `Css.Keyframes`, `Css.ImportLayer`, and `.Style(s => ...)` inline.
+- `Css.Keyframes("fade-in", k => k.At("from", s => s.Opacity(0)).At("to", s => s.Opacity(1)))` writes an `@keyframes` with that
+  fixed name, outside the layers (like `@font-face`). Its string form is the name: `.Prop("animation", $"{FadeIn} 0.5s both")`.
+  Two keyframes with one name fail the build.
 - Setup: the package imports `build/PureMarkup.Blazor.targets` itself (project references in the repo import it, as
   `samples/Directory.Build.targets` does); add `using PureMarkup.Blazor.Styling;`.
 

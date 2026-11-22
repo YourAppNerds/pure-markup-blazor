@@ -87,6 +87,7 @@ public static class CssEmitter
     {
         private readonly StringBuilder _imports = new();
         private readonly StringBuilder _fonts = new();
+        private readonly StringBuilder _keyframes = new();
         private readonly StringBuilder _root = new();
         private readonly StringBuilder _dark = new();
         private readonly StringBuilder _light = new();
@@ -123,6 +124,19 @@ public static class CssEmitter
                     _fonts.Append("/* ").Append(source).AppendLine(" */").AppendLine("@font-face {");
                     foreach (var d in Run(f.Build).Declarations) _fonts.Append("  ").Append(d.Key).Append(": ").Append(d.Value).AppendLine(";");
                     _fonts.AppendLine("}");
+                    break;
+                case Keyframes k:
+                    Claim("@keyframes " + k.Name, source);
+                    var steps = new KeyframesBuilder();
+                    k.Build(steps);
+                    _keyframes.Append("/* ").Append(source).AppendLine(" */").Append("@keyframes ").Append(k.Name).AppendLine(" {");
+                    foreach (var (at, body) in steps.Steps)
+                    {
+                        _keyframes.Append("  ").Append(at).AppendLine(" {");
+                        foreach (var d in body.Declarations) _keyframes.Append("    ").Append(d.Key).Append(": ").Append(d.Value).AppendLine(";");
+                        _keyframes.AppendLine("  }");
+                    }
+                    _keyframes.AppendLine("}");
                     break;
                 case LayerImport imp:
                     _imports.Append("@import url(\"").Append(imp.Url).Append("\") layer(").Append(imp.Layer).AppendLine(");");
@@ -242,6 +256,7 @@ public static class CssEmitter
             sb.AppendLine(LayerOrder);
             sb.Append(_imports);
             sb.Append(_fonts);
+            sb.Append(_keyframes);
             if (_root.Length > 0)
             {
                 // With dark values: the media query (unless <html> has pm-light), then pm-dark / pm-light on any element. Custom

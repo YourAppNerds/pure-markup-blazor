@@ -133,6 +133,37 @@ public sealed class FontFace
     internal Action<RuleBuilder> Build { get; }
 }
 
+/// <summary>
+/// An <c>@keyframes</c> block (<see cref="Css.Keyframes"/>). Its string form is the name, for <c>animation</c> values:
+/// <c>.Prop("animation", $"{Spin} 1s linear infinite")</c>.
+/// </summary>
+public sealed class Keyframes
+{
+    internal Keyframes(string name, Action<KeyframesBuilder> build) => (Name, Build) = (name, build);
+    /// <summary>The animation name.</summary>
+    public string Name { get; }
+    internal Action<KeyframesBuilder> Build { get; }
+    /// <inheritdoc/>
+    public override string ToString() => Name;
+}
+
+/// <summary>The steps of an <c>@keyframes</c> block: <c>k.At("0%", s => s.Opacity(0)).At("100%", s => s.Opacity(1))</c>.</summary>
+public sealed class KeyframesBuilder
+{
+    internal readonly List<KeyValuePair<string, RuleBuilder>> Steps = [];
+
+    internal KeyframesBuilder() { }
+
+    /// <summary>A step: <c>"from"</c>, <c>"to"</c>, a percentage, or a list such as <c>"0%, 50%"</c>.</summary>
+    public KeyframesBuilder At(string selector, Action<RuleBuilder> build)
+    {
+        var body = new RuleBuilder();
+        build(body);
+        Steps.Add(new(selector, body));
+        return this;
+    }
+}
+
 /// <summary>An <c>@import url(...) layer(...)</c> (<see cref="Css.ImportLayer"/>).</summary>
 public sealed class LayerImport
 {
@@ -183,6 +214,12 @@ public static class Css
 
     /// <summary>An <c>@font-face</c>: <c>Css.FontFace(f => f.FontFamily("Inter").Prop("src", "url(/inter.woff2)"))</c>.</summary>
     public static FontFace FontFace(Action<RuleBuilder> build) => new(build);
+
+    /// <summary>
+    /// An <c>@keyframes</c> with a fixed name (written outside the layers, like <c>@font-face</c>):
+    /// <c>Css.Keyframes("fade-in", k => k.At("from", s => s.Opacity(0)).At("to", s => s.Opacity(1)))</c>.
+    /// </summary>
+    public static Keyframes Keyframes(string name, Action<KeyframesBuilder> build) => new(name, build);
 
     /// <summary>
     /// Imports a CSS file into a layer, usually <c>vendor</c>: unlayered CSS would beat every layer.

@@ -76,6 +76,23 @@ public static class DuplicateTokens
     public static Token<Color> B { get; } = Css.Token("same", Hex("#fff"));
 }
 
+/// <summary>Not [Stylesheet]: passed to the emitter explicitly (keeps the snapshot unchanged).</summary>
+public static class KeyframeCss
+{
+    public static Keyframes Fade { get; } = Css.Keyframes("fade", k => k
+        .At("from", s => s.Opacity(0))
+        .At("50%, 75%", s => s.Opacity(0.5).Prop("transform", "scale(0.95)"))
+        .At("to", s => s.Opacity(1)));
+    public static GlobalRule Box { get; } = Css.Global(".box", r => r.Prop("animation", $"{Fade} 0.5s both"));
+}
+
+/// <summary>Not [Stylesheet]: two keyframes with one name.</summary>
+public static class DuplicateKeyframes
+{
+    public static Keyframes A { get; } = Css.Keyframes("same", k => k.At("to", s => s.Opacity(1)));
+    public static Keyframes B { get; } = Css.Keyframes("same", k => k.At("to", s => s.Opacity(0)));
+}
+
 public sealed class Styled : MarkupComponent
 {
     public int Percent { get; set; } = 40;
@@ -207,6 +224,29 @@ public class CssTests
         Assert.Contains("a:hover, button:hover", layers["pm.base"]); // globals keep their layer
         Assert.Contains("box-sizing: border-box", layers["reset"]);
         Assert.True(css.IndexOf("@import", StringComparison.Ordinal) < css.IndexOf("@layer pm.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Keyframes_are_written_outside_the_layers_and_named_in_animations()
+    {
+        var css = CssEmitter.Emit([typeof(KeyframeCss)]);
+        Assert.Contains("""
+            @keyframes fade {
+              from {
+                opacity: 0;
+              }
+              50%, 75% {
+                opacity: 0.5;
+                transform: scale(0.95);
+              }
+              to {
+                opacity: 1;
+              }
+            }
+            """.ReplaceLineEndings("\n"), css);
+        Assert.True(css.IndexOf("@keyframes", StringComparison.Ordinal) < css.IndexOf("@layer pm.", StringComparison.Ordinal));
+        Assert.Contains("animation: fade 0.5s both;", Layers(css)["pm.base"]);
+        Assert.Contains("same", Assert.Throws<InvalidOperationException>(() => CssEmitter.Emit([typeof(DuplicateKeyframes)])).Message);
     }
 
     [Fact]
