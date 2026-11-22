@@ -96,9 +96,10 @@
       "source": "./PureMarkupApp/",
       "target": "./",
       "condition": "(!UseWebAssembly)",
+      "copyOnly": [ "**/*.png" ],
       "modifiers": [
         { "condition": "(!SampleContent)", "exclude": [ "Components/Pages/Weather.cs", "Components/Pages/Counter.cs" ] },
-        { "condition": "(!UseServer)", "exclude": [ "Components/Pages/Counter.cs" ] }
+        { "condition": "(!UseServer)", "exclude": [ "Components/Pages/Counter.cs", "Components/ReconnectModal.cs", "wwwroot/js/**" ] }
       ]
     },
     {
@@ -110,8 +111,10 @@
       "source": "./PureMarkupApp/",
       "target": "./PureMarkupApp/",
       "condition": "(UseWebAssembly)",
+      "copyOnly": [ "**/*.png" ],
       "modifiers": [
         { "exclude": [ "Components/Pages/Counter.cs" ] },
+        { "condition": "(!UseServer)", "exclude": [ "Components/ReconnectModal.cs", "wwwroot/js/**" ] },
         { "condition": "(!SampleContent)", "exclude": [ "Components/Pages/Weather.cs" ] },
         {
           "condition": "(GlobalClient)",

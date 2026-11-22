@@ -33,7 +33,11 @@ dotnet new puremarkup-blazor-page -n Orders -o Components/Pages        # inside 
 `puremarkup-blazor` makes a Blazor Web App like `dotnet new blazor`, with no `.razor` or `.html` files (and no `app.css` or
 Bootstrap). You get `App.cs`, `Routes.cs`, `Program.cs`, `GlobalUsings.cs` (the `_Imports.razor` lines),
 `Layout/{MainLayout,NavMenu}.cs`, `Pages/{Home,NotFound,Error}.cs` and `Theme/{Tokens,Global,AppPresets}.cs`
-(light and dark tokens, the stock look written as C# rules).
+(light and dark tokens, the stock look written as C# rules). Like the stock template, the nav menu has its icons (SVG data
+URLs) and a menu button on narrow screens (a checkbox, so it works without interactivity), `wwwroot/favicon.png` is linked,
+and Server and Auto apps get `ReconnectModal.cs` (plus `wwwroot/js/ReconnectModal.js`, the stock script), the dialog shown
+while the server connection is lost. Its element ids and `components-reconnect-*` classes are fixed names, because
+`blazor.web.js` looks for them; its CSS uses `Css.Global` and `Css.Keyframes`.
 
 Options:
 - `--interactivity None|Server|WebAssembly|Auto` (default `Server`). `WebAssembly` and `Auto` add a `.Client` project.
@@ -45,7 +49,7 @@ Options:
 `puremarkup-blazor-page` adds one `MarkupComponent` page. Options: `--route` (default `/<name in lower case>`),
 `--namespace` (default: the root namespace of the restored project in the output folder), `--interactivity`.
 
-Not yet: standalone WebAssembly, `--auth`, PWA, the reconnect modal and nav icons.
+Not yet: standalone WebAssembly, `--auth`, PWA.
 
 ## Run and publish
 `dotnet run` or `dotnet watch` from the server project, as with any Blazor Web App. `dotnet watch` applies edits to
@@ -75,6 +79,8 @@ without sample content), Server and WebAssembly (with), and WebAssembly with sam
 - `/`, `/_framework/blazor.web.js`, the `.pm.css` links and the 404 page;
 - zero `.razor`/`.html` files, file placement and render-mode attributes;
 - Counter clicks (Playwright, installed in `samples/WebApp`) and item-template pages;
+- favicon, nav icons, the narrow-screen menu button, and (Server and Auto) the reconnect modal, which must open when the
+  server is stopped during a circuit;
 - `/Error` renders statically and stays on screen once the interactive runtime starts (global mode included);
 - for `ServerSample`, `WasmSample`, `AutoSample` and `WasmGlobalSample`, a real `dotnet publish -c Release` run from the
   publish folder in Production: `blazor.web.js` has its content, Counter still clicks (Auto: also on WebAssembly), and

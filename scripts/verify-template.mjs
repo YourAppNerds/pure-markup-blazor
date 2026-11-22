@@ -236,6 +236,7 @@ async function verifyCase(c) {
       check(bg === 'rgb(255, 255, 255)', `generated CSS applies (body background ${bg})`);
       const sidebar = await page.$eval('main', e => getComputedStyle(e.parentElement.firstElementChild).backgroundImage);
       check(sidebar.includes('linear-gradient'), 'layout CSS applies (sidebar gradient)');
+      await checkStockLayout(app, page, c);
 
       if (c.sample) {
         await page.goto(app.url + '/weather');
@@ -263,11 +264,68 @@ async function verifyCase(c) {
     } finally {
       await page.close();
     }
+    await checkReconnectModal(app, c); // last: it stops the app
   } finally {
     app.stop();
   }
 
   if (c.publish) await verifyPublish(c, name, out, serverDir);
+}
+
+// The parts of the stock layout written in C#: favicon, nav icons, and the narrow-screen menu button.
+async function checkStockLayout(app, page, c) {
+  // With --all-interactive the layout re-renders when the interactive runtime starts; let that happen first.
+  if (c.global) { await page.waitForLoadState('networkidle'); await page.waitForTimeout(2000); }
+  const html = await page.content();
+  const icon = await fetch(app.url + '/favicon.png');
+  check(/<link rel="icon" type="image\/png" href="favicon.png"/.test(html) && icon.status === 200 &&
+    icon.headers.get('content-type') === 'image/png', 'favicon linked and served (image/png)');
+  const links = c.sample ? (c.interactivity === 'None' ? 2 : 3) : 1;
+  const icons = await page.$$eval('nav a span[aria-hidden=true]', s => s.map(e => getComputedStyle(e).backgroundImage));
+  check(icons.length === links && icons.every(b => b.startsWith('url("data:image/svg+xml')), `${icons.length} nav icons (SVG data URLs)`);
+  check(await page.$eval('input[type=checkbox][title="Navigation menu"]', e => getComputedStyle(e).display) === 'none',
+    'menu button hidden on a wide screen');
+  await page.setViewportSize({ width: 500, height: 800 });
+  try {
+    const nav = () => page.$eval('nav', e => getComputedStyle(e.parentElement).display);
+    check(await nav() === 'none', 'narrow screen: menu collapsed');
+    await page.click('input[title="Navigation menu"]');
+    check(await nav() === 'block', 'narrow screen: menu button opens the menu');
+    await page.click('nav a'); // a link click also closes it
+    await page.waitForTimeout(300);
+    check(await nav() === 'none', 'narrow screen: a link click closes the menu');
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+}
+
+// Server and Auto: the reconnect dialog is in the page, and opens when the server goes away during a circuit.
+async function checkReconnectModal(app, c) {
+  const server = c.interactivity === 'Server' || c.interactivity === 'Auto';
+  const home = await get(app.url + '/');
+  check(home.text.includes('id="components-reconnect-modal"') === server, `reconnect modal ${server ? 'present' : 'absent'}`);
+  if (!server) return;
+  check((await get(app.url + '/js/ReconnectModal.js')).status === 200, 'GET /js/ReconnectModal.js 200');
+  if (!c.sample && !c.global) return; // no interactive page, so no circuit
+  const ctx = await browser.newContext(); // fresh: Auto starts on Server
+  const page = await ctx.newPage();
+  try {
+    if (c.sample) {
+      await page.goto(app.url + '/counter');
+      await clickCounter(page);
+    } else {
+      await page.goto(app.url + '/');
+      await page.waitForLoadState('networkidle');
+    }
+    check(!(await page.$('#components-reconnect-modal[open]')), 'reconnect modal closed while connected');
+    app.stop();
+    await page.waitForSelector('#components-reconnect-modal[open]', { timeout: 15000 });
+    const text = await page.$eval('#components-reconnect-modal', d =>
+      [...d.querySelectorAll('p')].filter(p => getComputedStyle(p).display !== 'none').map(p => p.textContent.trim()).join(' | '));
+    check(/Rejoin/.test(text), `server stopped: reconnect modal opens ("${text}")`);
+  } finally {
+    await ctx.close();
+  }
 }
 
 // /Error (the exception handler's page) renders statically, also with --all-interactive (where the router in the

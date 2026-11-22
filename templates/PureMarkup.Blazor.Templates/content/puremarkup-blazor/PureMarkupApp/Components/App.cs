@@ -41,6 +41,7 @@ public sealed class App : MarkupComponent
                 // The generated stylesheets ({Assembly}.pm.css), dependencies first.
                 StyleLink(),
                 Comp<ImportMap>(),
+                Link().Rel("icon").Type("image/png").Href("favicon.png"),
 #if (GlobalInteractive)
                 Comp<HeadOutlet>().RenderMode(PageRenderMode)),
             Body().Children(
@@ -49,6 +50,10 @@ public sealed class App : MarkupComponent
                 Comp<HeadOutlet>()),
             Body().Children(
                 Comp<Routes>(),
+#endif
+#if (UseServer)
+                // Shown while the connection to the server is lost.
+                Comp<ReconnectModal>(),
 #endif
                 Script().Src(Assets["_framework/blazor.web.js"]))));
 }
