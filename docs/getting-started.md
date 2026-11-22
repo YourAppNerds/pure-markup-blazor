@@ -70,7 +70,8 @@ render but never become interactive. Inside this repo, project references import
 ## Check the templates
 `node scripts/verify-template.mjs` packs both packages and installs the templates into a throwaway hive
 (`--debug:custom-hive`). It creates every mode with and without sample content, plus `--all-interactive` for Auto (with and
-without sample content), Server and WebAssembly (with): 12 cases. Each one is built and run, and the script checks:
+without sample content), Server and WebAssembly (with), and WebAssembly with sample content published with
+`TrimMode=full` (per page and global): 14 cases. Each one is built and run, and the script checks:
 - `/`, `/_framework/blazor.web.js`, the `.pm.css` links and the 404 page;
 - zero `.razor`/`.html` files, file placement and render-mode attributes;
 - Counter clicks (Playwright, installed in `samples/WebApp`) and item-template pages;

@@ -14,6 +14,22 @@
     <ResolveStaticWebAssetsInputsDependsOn Condition="'$(PureMarkupCss)' == 'true'">$(ResolveStaticWebAssetsInputsDependsOn);PureMarkupDefineCssAsset</ResolveStaticWebAssetsInputsDependsOn>
   </PropertyGroup>
 
+  <!--
+    Trimming: keep the whole app assembly. Blazor finds pages by reflection (the Router scans the assembly for [Route]
+    types, and the server names interactive root components by type), so the trimmer cannot see them. The SDK only roots
+    the entry point, which is enough with Blazor's default TrimMode=partial (the app assembly is not trimmed), but with
+    TrimMode=full or IsTrimmable=true every page was removed. Rooting the assembly keeps the app's own types as partial
+    mode does, while TrimMode=full still trims the framework and other packages.
+    Set PureMarkupRootAppAssembly=false to turn it off (then root your pages yourself, for example with a descriptor).
+  -->
+  <Target Name="_PureMarkupRootAppAssembly" AfterTargets="PrepareForILLink"
+          Condition="'$(PureMarkupRootAppAssembly)' != 'false'">
+    <ItemGroup>
+      <TrimmerRootAssembly Remove="@(IntermediateAssembly)" />
+      <TrimmerRootAssembly Include="@(IntermediateAssembly)" RootMode="All" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="_PureMarkupCssConfig">
     <PropertyGroup>
       <_PureMarkupCssDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)pmcss/'))</_PureMarkupCssDir>

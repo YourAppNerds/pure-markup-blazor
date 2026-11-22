@@ -10,6 +10,7 @@ Back to the [README](../README.md). Checked 2026-11-21 with .NET SDK 10.0.403 (r
 - Server Native AOT: not supported by Blazor Server, so not tried.
 - A Release publish run in Production works for Server, WebAssembly and Auto. The first check found a template bug
   (WebAssembly pages trimmed away); it is fixed and now covered by `scripts/verify-template.mjs`.
+- `TrimMode=full` works: the package roots the app assembly so the trimmer keeps its pages (see below).
 
 ## Trim warnings
 A Blazor WebAssembly publish hides trim warnings by default (`SuppressTrimAnalysisWarnings=true`). To see them:
@@ -46,12 +47,26 @@ WebAssembly files (Webcil `.wasm`) in `wwwroot/_framework`, bytes:
 
 "Before" is the untrimmed file of a Release build. The `.Client` assembly itself is not trimmed (see the next section).
 
-## Do not mark `.Client` as trimmable
-The server tells the browser which component to start by type name, so the trimmer cannot see that the pages are used.
-With `IsTrimmable` on the `.Client` project, or `TrimMode=full`, the trimmer removed every page (the template's `.Client`
-went from 14 KB to 6 KB and `PureMarkup.Blazor` was dropped). In the browser:
-`Root component type 'PmWasmSample.Client.Pages.Counter' could not be found in the assembly 'PmWasmSample.Client'`.
-Razor apps have the same rule. The template now sets `EnableTrimAnalyzer` instead, which keeps the build-time warnings.
+## `TrimMode=full` and trimmable app assemblies
+Blazor finds pages by reflection: the `Router` scans the app assembly for `[Route]` types, and the server tells the browser
+which interactive component to start by type name. The trimmer cannot see either, and the SDK roots only the app's entry
+point. With Blazor's default `TrimMode=partial` that is enough, because the app assembly is not trimmed. With
+`TrimMode=full`, or `IsTrimmable` on the `.Client` project, the trimmer used to remove every page: the template's `.Client`
+went from 30 KB to 5 KB and `PureMarkup.Blazor` was dropped. In the browser that showed as
+`Root component type 'PmWasmSample.Client.Pages.Counter' could not be found in the assembly 'PmWasmSample.Client'`
+(per-page render modes), or as the Not Found page for every route (`--all-interactive`, router in WebAssembly).
+
+Fixed: the package's `build/PureMarkup.Blazor.targets` roots the whole app assembly for the trimmer
+(`TrimmerRootAssembly` with `RootMode="All"`, in place of the SDK's `EntryPoint`). The app's own types are kept as with
+`TrimMode=partial`; the framework and other packages are still trimmed fully. Set `PureMarkupRootAppAssembly=false` to turn
+it off and root your pages yourself (for example with a `TrimmerRootDescriptor`).
+
+- Checked 2026-11-21 (SDK 10.0.403): template WebAssembly app with `--sample-content`, with and without `--all-interactive`,
+  `dotnet publish -c Release -p:TrimMode=full`: `.Client` 30 KB, `PureMarkup.Blazor` 55 KB, Counter, Weather and `/Error`
+  work in Production. `scripts/verify-template.mjs` covers both (`WasmSampleFullTrim`, `WasmGlobalSampleFullTrim`).
+- Pages in another assembly (a Razor class library passed to `AdditionalAssemblies`) are not covered: with
+  `TrimMode=full` that assembly is trimmed too. Root it in the app project: `<TrimmerRootAssembly Include="MyPages" />`.
+- The template still sets `EnableTrimAnalyzer` (build-time warnings) rather than `IsTrimmable` on `.Client`.
 
 ## WebAssembly AOT
 ```
@@ -88,4 +103,5 @@ The 0-byte script did not appear with a real publish: the published `wwwroot` ho
 from the project folder is not a supported way to run an app (static web assets from packages are only mapped in
 Development), so use the publish output.
 
-`node scripts/verify-template.mjs` now runs this check for those four cases.
+`node scripts/verify-template.mjs` now runs this check for those four cases, plus the two `TrimMode=full` cases, and also
+loads `/weather` and `/Error` there.

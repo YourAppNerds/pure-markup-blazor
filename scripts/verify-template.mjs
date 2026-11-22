@@ -9,7 +9,7 @@
 //   3. adds pages with the item template (puremarkup-blazor-page) and checks they compile and route;
 //   4. publish cases: dotnet publish -c Release (trimmed WebAssembly), run the output from the publish folder with
 //      ASPNETCORE_ENVIRONMENT=Production, check blazor.web.js has its real content, and click Counter again
-//      (Auto: a second load that runs on WebAssembly), /weather and /Error.
+//      (Auto: a second load that runs on WebAssembly), /weather and /Error; the FullTrim cases publish with TrimMode=full.
 //   Every case also checks that /Error renders statically and stays on screen (--all-interactive included).
 // Usage: node scripts/verify-template.mjs [--scratch <dir>] [--only <case>,...] [--no-pack]
 // Needs the .NET 10 SDK and Playwright (cd samples/WebApp && npm ci && npx playwright install chromium).
@@ -42,6 +42,8 @@ const cases = [
   { name: 'ServerGlobalSample', interactivity: 'Server', sample: true, global: true },
   { name: 'WasmGlobalSample', interactivity: 'WebAssembly', sample: true, global: true, publish: true },
   { name: 'AutoGlobalSample', interactivity: 'Auto', sample: true, global: true },
+  { name: 'WasmSampleFullTrim', interactivity: 'WebAssembly', sample: true, publish: true, trimFull: true },
+  { name: 'WasmGlobalSampleFullTrim', interactivity: 'WebAssembly', sample: true, global: true, publish: true, trimFull: true },
 ].filter(c => !only || only.includes(c.name));
 
 const env = { ...process.env, NUGET_PACKAGES: path.join(scratch, 'nuget-packages'), DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' };
@@ -282,8 +284,8 @@ async function checkErrorPage(app, page, c, prefix) {
 // 4. A real Release publish, run from the publish folder in Production (no launchSettings, no dev static-asset fallback).
 async function verifyPublish(c, name, out, serverDir) {
   const pub = path.join(out, 'publish');
-  run('dotnet', ['publish', serverDir, '-c', 'Release', '-o', pub, '-nologo', '-v', 'q'], scratch);
-  check(true, 'publish -c Release');
+  run('dotnet', ['publish', serverDir, '-c', 'Release', '-o', pub, '-nologo', '-v', 'q', ...(c.trimFull ? ['-p:TrimMode=full'] : [])], scratch);
+  check(true, `publish -c Release${c.trimFull ? ' -p:TrimMode=full' : ''}`);
   const app = await startApp(pub, name, { dll: path.join(pub, `${name}.dll`), environment: 'Production' });
   try {
     const home = await get(app.url + '/');
