@@ -3,53 +3,106 @@
 Back to the [README](../README.md). Server-side numbers (BenchmarkDotNet) are in [benchmarks/README.md](../benchmarks/README.md).
 
 ## What it measures
-The Table 1,000 rows page (4 cells per row, a keyed row with a click handler, a link per row), written twice: as
-`.razor` (`benchmarks/Baseline/Table1000.razor`) and in PureMarkup (`benchmarks/PureMarkup.Blazor.Benchmarks/MarkupTable1000.cs`).
+Two cases, each written as `.razor` (`benchmarks/Baseline/`) and in PureMarkup (`benchmarks/PureMarkup.Blazor.Benchmarks/`).
 These are the same files the server benchmark uses.
+- **Table1000**: 1,000 rows (4 cells per row, a keyed row with a click handler, a link per row). Variants: `Markup`,
+  `MarkupRules` (build-time CSS rules instead of class strings) and `MarkupPresets` (rules plus 2,000 `.Use(preset)` per
+  render). `RazorCompact` (`benchmarks/WasmBench/Table1000Compact.razor`, browser only) is the Razor table with each row on
+  one line: a diagnostic for the first render, see below.
+- **Page200**: a ~200-line page with 9 sections and 9 child components. Variants: `Markup` and `MarkupStatic` (static
+  subtrees in `Static(...)`).
 
-`benchmarks/WasmBench` is a standalone Blazor WebAssembly app. It renders each table through the real WebAssembly renderer
-and times it with a `Stopwatch` inside the browser:
-- **Re-render**: toggle the selected row, then `StateHasChanged`. This runs synchronously: build, diff, and the batch
-  applied to the DOM by `blazor.webassembly.js`. Layout and paint are not included. The page checks that the DOM shows
-  the new selection afterwards.
-- **BuildRenderTree only**: build into a `RenderTreeBuilder`, no diff and no DOM.
-- **First render**: mount the table (build, diff, create 1,000 rows in the DOM).
+The CSS build step does not run for the bench (no `.pm.css` file is linked): rule class names come from the source
+generator, so the render work is the same, but the styles are not applied. Layout and paint are not measured anyway.
 
-Rounds alternate Razor and Markup. Each round warms up 10 times and averages 30 runs; the result is the median of the rounds.
+`benchmarks/WasmBench` is a standalone Blazor WebAssembly app. It renders each implementation through the real
+WebAssembly renderer and times it with a `Stopwatch` inside the browser:
+- **Re-render**: toggle the selected row (or active section), then `StateHasChanged`. This runs synchronously: build, diff,
+  and the batch applied to the DOM by `blazor.webassembly.js`. The page checks that the DOM shows the new selection afterwards.
+- **BuildRenderTree only**: build into a reused `RenderTreeBuilder`, no diff and no DOM.
+- **First render**: mount the component (build, diff, create the DOM).
+- Diagnostics: BuildRenderTree into a new builder, the first round's first render (cold), gen-0 GCs during first renders,
+  and the DOM node count.
+
+Rounds alternate the implementations and rotate which one goes first. Each round warms up 10 times and averages 30 runs
+(Page200: 300); the result is the median of the rounds. First render and the new-builder build are single samples per
+round and the browser's timer moves in 0.1 ms steps here, so treat them as rough at Page200 scale.
 
 ## Run it
 ```
-node benchmarks/wasm-bench.mjs                 # Release publish (trimmed), 7 rounds
+node benchmarks/wasm-bench.mjs                 # Release publish (trimmed), 7 rounds, both cases
 node benchmarks/wasm-bench.mjs --no-publish    # reuse the last publish
 node benchmarks/wasm-bench.mjs --aot           # needs the wasm-tools workload
+node benchmarks/wasm-bench.mjs --case Page200  # one case
 ```
-Options: `--rounds`, `--warmup`, `--iterations`. The script publishes to the temp folder, serves it from a small static
-server, opens it in headless Chromium (Playwright from `samples/WebApp`) and prints JSON and a Markdown table.
+Options: `--rounds`, `--warmup`, `--iterations`, `--case`. The script publishes to the temp folder, serves it from a small
+static server, opens it in headless Chromium (Playwright from `samples/WebApp`) and prints JSON and Markdown tables.
 
 ## Results (2026-11-21)
-Interpreter (no AOT), trimmed Release publish, .NET 10.0.14, Chromium 158, Ryzen 5 9600X, Windows 11. Two runs of 7 rounds:
+Trimmed Release publish, .NET 10.0.15, Chromium 158, Ryzen 5 9600X, Windows 11, 7 rounds. Interpreter: three runs; AOT
+(`RunAOTCompilation=true`): two runs. Cells show the range over the runs. The machine is noisy: averaged metrics move by
+up to 10% between runs, single-sample ones more.
 
-| Table 1,000 rows | Razor | Markup | Ratio |
+### Table1000, interpreter
+| | Razor | Markup | MarkupRules | MarkupPresets | RazorCompact |
+|---|--:|--:|--:|--:|--:|
+| Re-render (build + diff + DOM) | 6.7-7.4 ms | 8.7-9.2 ms | 8.7-9.1 ms | 10.3-10.6 ms | 4.9-5.2 ms |
+| ratio to Razor | 1 | **1.24-1.36x** | 1.24-1.30x | 1.44-1.54x | 0.71-0.72x |
+| BuildRenderTree only | 2.7-2.9 ms | 4.8-5.0 ms | 4.9-5.0 ms | 6.2-6.3 ms | 2.0 ms |
+| First render (+ DOM) | 26.7-27.9 ms | 17.7-19.9 ms | 13.7-17.5 ms | 18.7-20.0 ms | 14.1-14.6 ms |
+| ratio to Razor | 1 | 0.64-0.71x | 0.50-0.63x | 0.70-0.73x | 0.51-0.55x |
+| First render, first round | 43-46 ms | 21-23 ms | 14 ms | 21-24 ms | 11-15 ms |
+
+### Table1000, AOT
+| | Razor | Markup | MarkupRules | MarkupPresets | RazorCompact |
+|---|--:|--:|--:|--:|--:|
+| Re-render (build + diff + DOM) | 1.51-1.69 ms | 1.68-1.88 ms | 1.74-1.81 ms | 2.14-2.33 ms | 0.85-0.89 ms |
+| ratio to Razor | 1 | **1.11-1.12x** | 1.07-1.15x | 1.38-1.42x | 0.53-0.56x |
+| BuildRenderTree only | 0.63-0.73 ms | 0.78-0.79 ms | 0.83-0.86 ms | 1.29-1.31 ms | 0.43-0.45 ms |
+| First render (+ DOM) | 20.4-24.2 ms | 11.3-12.3 ms | 10.5 ms | 11.6-13.4 ms | 9.4 ms |
+| ratio to Razor | 1 | 0.51-0.55x | 0.43-0.51x | 0.55-0.57x | 0.39-0.46x |
+| First render, first round | 32-34 ms | 13-14 ms | 11 ms | 17-21 ms | 10 ms |
+
+### Page200
+| | Razor | Markup | MarkupStatic |
 |---|--:|--:|--:|
-| Re-render (build + diff + DOM) | 11.3 / 11.7 ms | 13.7 / 14.4 ms | **1.22x / 1.23x** |
-| BuildRenderTree only | 3.8 / 4.4 ms | 7.8 / 7.3 ms | 2.02x / 1.67x |
-| First render (+ DOM) | 53.9 / 54.5 ms | 27.4 / 30.1 ms | 0.51x / 0.55x |
+| Re-render, interpreter | 94-108 us | 246-270 us (**2.46-2.61x**) | 158-161 us (1.49-1.68x) |
+| BuildRenderTree only, interpreter | 40-41 us | 151-157 us (3.80-3.85x) | 94-95 us (2.31-2.39x) |
+| First render, interpreter | 1.2-1.3 ms | 1.1-1.3 ms | 1.1 ms |
+| Re-render, AOT | 23-26 us | 49-57 us (**2.12-2.22x**) | 34-35 us (1.35-1.47x) |
+| BuildRenderTree only, AOT | 12 us | 30-35 us (2.44-2.87x) | 21-22 us (1.68-1.79x) |
+| First render, AOT | 1.0-1.1 ms | 0.7-0.8 ms | 0.8 ms |
 
-- The interpreter is about 20 to 25 times slower than the server JIT (Razor re-render 489 us on the server).
-- The ratio is close to the server's (1.13x re-render). Building the tree costs more than Razor's generated code, which
-  writes frames directly; the diff and DOM work are the same, so the gap shrinks in the full re-render.
-- First render is lower for Markup, as on the server. Neither number has been explained yet; treat it with care.
-- Not measured: the `Page200` page, and rules or presets (`MarkupRules`, `MarkupPresets`, which need the CSS build step).
+Findings:
+- Table re-render: about 1.25-1.35x Razor under the interpreter and 1.11x under AOT, close to the server (1.13x).
+  Absolute times are lower than in the first version of this page (11.3 ms Razor re-render): the harness changed (rotated
+  order, a wrapper element, .NET 10.0.15), so compare ratios, not times, across dates.
+- `MarkupRules` costs the same as `Markup`, as on the server.
+- `MarkupPresets` is slower here, unlike on the server (no difference there): +1.2 to 1.4 ms per re-render under the
+  interpreter and +0.4 ms under AOT, for 2,000 `.Use` per render. Applying a preset (class merge, attribute override checks
+  in `MarkupRenderer.WriteElementAttrs`) is not free in WebAssembly. Open: profile `.Use` on WASM.
+- Page200 is the weak case, as on the server (2.5x): Razor folds static HTML into markup frames, PureMarkup writes every
+  element. `Static(...)` recovers most of it (1.35-1.7x); the planned generator pass that folds constant subtrees would too.
+- Presets record on first use: the first round's `MarkupPresets` first render is a few ms above its median.
 
-## AOT results (2026-11-21)
-`--aot`: `RunAOTCompilation=true`, trimmed Release publish, .NET 10.0.15, same machine and browser. One run of 7 rounds:
+## Why the table's first render is lower than Razor's
+Explained: it is not PureMarkup being fast, it is the Razor baseline doing more DOM work. `Table1000.razor` has the cells
+of a row on separate lines, so Razor emits the whitespace between them as 3 markup frames per row (3,001 in all; the
+server benchmark's frame count, 17,005 vs 14,015, shows the same). In the browser each markup frame is inserted by parsing
+HTML and becomes a text node plus a comment node that Blazor uses to track it: the Razor table has 16,015 DOM nodes
+(7,005 text, 3,002 comments), PureMarkup's 10,013. PureMarkup emits no whitespace between elements.
 
-| Table 1,000 rows (AOT) | Razor | Markup | Ratio |
-|---|--:|--:|--:|
-| Re-render (build + diff + DOM) | 2.05 ms | 2.12 ms | **1.04x** |
-| BuildRenderTree only | 0.77 ms | 1.11 ms | 1.45x |
-| First render (+ DOM) | 24.70 ms | 14.70 ms | 0.60x |
+`RazorCompact`, the same table with each row on one line (10,015 nodes), confirms it: its first render is 0.51-0.55x of
+`Table1000.razor`'s (0.39-0.46x under AOT), below PureMarkup's. Against that baseline PureMarkup's first render is about
+1.25-1.35x (interpreter) and 1.2-1.3x (AOT), in line with its tree-building cost. The whitespace frames cost Razor on every
+render too: `RazorCompact` re-renders in 0.71x (interpreter) and 0.55x (AOT) of `Table1000.razor`'s time, because the
+builder and the diff still handle them.
 
-- AOT makes the re-render about 5.5 times faster than the interpreter for both.
-- The re-render gap almost closes (1.04x): diff and DOM work dominate once tree building is compiled.
-- First render is still lower for Markup, unexplained, as above.
+Ruled out: GC (at most one gen-0 collection during a first render over 7 rounds), and first-use costs (arena, static init,
+preset recording, interpreter warm-up), which show only in the first round and are excluded by the median. Nothing to fix
+in the library. `Table1000.razor` stays as written, since it is the server benchmark's baseline and ordinary Razor style;
+read the table's ratios against `RazorCompact` for the tighter comparison.
+
+The server's 0.28x first render has no DOM, so this explains only part of it (3,000 extra frames). A quick probe there
+measured the Razor table's build into a new builder at 0.4 to 1.9 ms between runs (GC and tiered JIT), so it stays
+noise, as the server README says.

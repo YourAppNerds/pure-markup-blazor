@@ -34,10 +34,10 @@ machine's noise: in the same 15-iteration run, `Page200` `MarkupRules` (identica
 ## Notes
 - Nodes are struct handles into per-render arrays that are pooled per thread, so building allocates nothing after warm-up.
   What is left is what Razor also allocates: handler closures, boxed keys and attribute values, `ToString` of numbers.
-- The table's first render is lower than Razor's on this machine and has gen-2 collections in both; treat it as noise until a longer run explains it.
+- The table's first render is lower than Razor's on this machine and has gen-2 collections in both; treat it as noise until a longer run explains it In the browser the gap comes from Razor's whitespace markup frames between cells (see [docs/wasm-benchmark.md](../docs/wasm-benchmark.md)).
 - The page gap is frame count: Razor folds static HTML into markup frames at compile time. `Static(...)` recovers it by hand;
   a generator pass that folds constant subtrees into `H.Markup(...)` is the planned fix.
-- WebAssembly (interpreter): `node benchmarks/wasm-bench.mjs`, results in [docs/wasm-benchmark.md](../docs/wasm-benchmark.md). AOT not measured yet.
+- WebAssembly (interpreter and AOT, both cases, rules and presets): `node benchmarks/wasm-bench.mjs`, results in [docs/wasm-benchmark.md](../docs/wasm-benchmark.md).
 
 ## Presets (2026-11-19, M3a)
 `MarkupPresets` is `MarkupRules` with `.Use(preset)` on the score cell and the mail link (2,000 `.Use` per render). ShortRun:
