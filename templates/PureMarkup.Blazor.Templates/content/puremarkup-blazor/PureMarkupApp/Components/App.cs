@@ -1,5 +1,8 @@
+#if (GlobalInteractive)
+using Microsoft.AspNetCore.Components.Routing;
 #if (GlobalClient)
 using PureMarkupApp.Client;
+#endif
 
 #endif
 namespace PureMarkupApp.Components;
@@ -18,6 +21,14 @@ public sealed class App : MarkupComponent
     private static readonly IComponentRenderMode Mode = RenderMode.InteractiveAuto;
 #endif
 
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // Pages marked [ExcludeFromInteractiveRouting] (Error) render statically: they need the HttpContext, and with
+    // WebAssembly or Auto the router in the browser cannot see pages in this project.
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext.AcceptsInteractiveRouting() ? Mode : null;
+
 #endif
     protected override Node Render() => Fragment(
         Doctype(),
@@ -31,9 +42,9 @@ public sealed class App : MarkupComponent
                 StyleLink(),
                 Comp<ImportMap>(),
 #if (GlobalInteractive)
-                Comp<HeadOutlet>().RenderMode(Mode)),
+                Comp<HeadOutlet>().RenderMode(PageRenderMode)),
             Body().Children(
-                Comp<Routes>().RenderMode(Mode),
+                Comp<Routes>().RenderMode(PageRenderMode),
 #else
                 Comp<HeadOutlet>()),
             Body().Children(

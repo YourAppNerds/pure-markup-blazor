@@ -74,8 +74,10 @@ without sample content), Server and WebAssembly (with): 12 cases. Each one is bu
 - `/`, `/_framework/blazor.web.js`, the `.pm.css` links and the 404 page;
 - zero `.razor`/`.html` files, file placement and render-mode attributes;
 - Counter clicks (Playwright, installed in `samples/WebApp`) and item-template pages;
+- `/Error` renders statically and stays on screen once the interactive runtime starts (global mode included);
 - for `ServerSample`, `WasmSample`, `AutoSample` and `WasmGlobalSample`, a real `dotnet publish -c Release` run from the
-  publish folder in Production: `blazor.web.js` has its content and Counter still clicks (Auto: also on WebAssembly).
+  publish folder in Production: `blazor.web.js` has its content, Counter still clicks (Auto: also on WebAssembly), and
+  `/weather` and `/Error` load.
 
 Packages restore into a scratch `NUGET_PACKAGES`, so a repack of the same version is always picked up.
 Options: `--only <case>,...`, `--scratch <dir>`, `--no-pack`.

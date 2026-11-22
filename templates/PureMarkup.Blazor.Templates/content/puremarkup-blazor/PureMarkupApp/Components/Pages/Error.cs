@@ -3,6 +3,10 @@ using System.Diagnostics;
 namespace PureMarkupApp.Components.Pages;
 
 [Route("/Error")]
+#if (GlobalInteractive)
+// Static server rendering even though App renders Routes interactively (--all-interactive): see App.PageRenderMode.
+[ExcludeFromInteractiveRouting]
+#endif
 public sealed class Error : MarkupComponent
 {
     [CascadingParameter]

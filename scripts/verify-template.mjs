@@ -9,7 +9,8 @@
 //   3. adds pages with the item template (puremarkup-blazor-page) and checks they compile and route;
 //   4. publish cases: dotnet publish -c Release (trimmed WebAssembly), run the output from the publish folder with
 //      ASPNETCORE_ENVIRONMENT=Production, check blazor.web.js has its real content, and click Counter again
-//      (Auto: a second load that runs on WebAssembly).
+//      (Auto: a second load that runs on WebAssembly), /weather and /Error.
+//   Every case also checks that /Error renders statically and stays on screen (--all-interactive included).
 // Usage: node scripts/verify-template.mjs [--scratch <dir>] [--only <case>,...] [--no-pack]
 // Needs the .NET 10 SDK and Playwright (cd samples/WebApp && npm ci && npx playwright install chromium).
 import { spawn, spawnSync } from 'node:child_process';
@@ -182,7 +183,8 @@ async function verifyCase(c) {
   }
   if (c.global) {
     const app = files.find(f => path.basename(f) === 'App.cs');
-    check(!inClient(app) && (read(app).match(/\.RenderMode\(Mode\)/g) ?? []).length === 2, 'App.cs: render mode on Routes and HeadOutlet');
+    check(!inClient(app) && (read(app).match(/\.RenderMode\(PageRenderMode\)/g) ?? []).length === 2, 'App.cs: render mode on Routes and HeadOutlet');
+    check(/\[ExcludeFromInteractiveRouting\]/.test(read(files.find(f => path.basename(f) === 'Error.cs'))), 'Error.cs: [ExcludeFromInteractiveRouting]');
     check(!files.some(f => f.endsWith('.cs') && /\[Interactive\w+\]/.test(read(f))), 'no page-level render-mode attribute');
     for (const f of ['Routes.cs', 'MainLayout.cs', 'NavMenu.cs', 'Home.cs', 'NotFound.cs']) {
       const at = files.filter(x => path.basename(x) === f);
@@ -254,6 +256,7 @@ async function verifyCase(c) {
         await page.goto(app.url + '/reports/all');
         check((await page.textContent('h1')) === 'Reports', 'item template page /reports/all routes');
       }
+      await checkErrorPage(app, page, c, '');
       check(problems.length === 0, `no browser errors${problems.length ? ': ' + problems.join('; ') : ''}`);
     } finally {
       await page.close();
@@ -263,6 +266,17 @@ async function verifyCase(c) {
   }
 
   if (c.publish) await verifyPublish(c, name, out, serverDir);
+}
+
+// /Error (the exception handler's page) renders statically, also with --all-interactive (where the router in the
+// browser cannot see it), and stays on screen once the interactive runtime has started.
+async function checkErrorPage(app, page, c, prefix) {
+  const ssr = await get(app.url + '/Error');
+  check(ssr.status === 200 && ssr.text.includes('Error.</h1>') && !/<!--Blazor:\{/.test(ssr.text),
+    `${prefix}GET /Error 200, static (no interactive root component)`);
+  await page.goto(app.url + '/Error');
+  if (c.interactivity !== 'None') { await page.waitForLoadState('networkidle'); await page.waitForTimeout(3000); }
+  check((await page.textContent('h1', { timeout: 5000 }).catch(() => null)) === 'Error.', `${prefix}/Error stays on screen in the browser`);
 }
 
 // 4. A real Release publish, run from the publish folder in Production (no launchSettings, no dev static-asset fallback).
@@ -297,6 +311,12 @@ async function verifyPublish(c, name, out, serverDir) {
         check(again !== 'Current count: 0' && !sockets.some(u => u.includes('_blazor')),
           `Production: Auto second load increments (${again}) on WebAssembly (no circuit)`);
       }
+      if (c.sample) {
+        await page.goto(app.url + '/weather');
+        await page.waitForSelector('table td', { timeout: 10000 });
+        check(true, 'Production: /weather streams its table');
+      }
+      await checkErrorPage(app, page, c, 'Production: ');
       check(problems.length === 0, `Production: no browser errors${problems.length ? ': ' + problems.join('; ') : ''}`);
     } finally {
       await ctx.close();

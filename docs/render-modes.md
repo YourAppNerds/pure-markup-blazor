@@ -19,6 +19,11 @@ A page with no attribute renders as static SSR.
 - Global (`--all-interactive`): the render mode is set once, on `Routes` and `HeadOutlet` in `App.cs`, and pages carry
   no attribute. With `WebAssembly` or `Auto`, `Routes`, the layout and every page move to the `.Client` project.
   `App` and `Error` (which reads `HttpContext`) stay on the server. Ignored with `--interactivity None`.
+- `/Error` in global mode: `Error` has `[ExcludeFromInteractiveRouting]`, and `App` passes
+  `HttpContext.AcceptsInteractiveRouting() ? Mode : null` as the render mode, so that page renders statically. Before, it was
+  rendered interactively like every other page: with `WebAssembly` or `Auto` the router in the browser could not find it (it
+  lives in the server project) and replaced it with the Not Found page; with `Server` it lost its `HttpContext` (no request
+  ID). A page of your own that needs `HttpContext` takes the same attribute.
 
 ## What goes in `.Client`
 With WebAssembly or Auto, every component that runs in the browser goes in `.Client`: an interactive page and everything
