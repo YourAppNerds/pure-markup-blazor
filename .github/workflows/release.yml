@@ -1,5 +1,5 @@
 # Publishes PureMarkup.Blazor and PureMarkup.Blazor.Templates to nuget.org.
-# Trigger: push a tag v<Version>, for example v0.1.0-preview.2. The tag must match VersionPrefix and
+# Trigger: push a tag v<Version>, for example v0.1.0-preview.3. The tag must match VersionPrefix and
 # VersionSuffix in Directory.Build.props, and the template projects must reference the same version.
 # Run it by hand (workflow_dispatch) to build, test and pack without publishing.
 # Auth: NuGet Trusted Publishing (policy "pure-markup-blazor-release" on nuget.org, workflow release.yml).
