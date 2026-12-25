@@ -93,6 +93,12 @@ public static class DuplicateKeyframes
     public static Keyframes B { get; } = Css.Keyframes("same", k => k.At("to", s => s.Opacity(0)));
 }
 
+/// <summary>Not [Stylesheet]: a nested block in a keyframes step, which CSS does not allow.</summary>
+public static class NestedKeyframes
+{
+    public static Keyframes Pulse { get; } = Css.Keyframes("pulse", k => k.At("to", s => s.Opacity(1).Hover(h => h.Opacity(0))));
+}
+
 public sealed class Styled : MarkupComponent
 {
     public int Percent { get; set; } = 40;
@@ -247,6 +253,13 @@ public class CssTests
         Assert.True(css.IndexOf("@keyframes", StringComparison.Ordinal) < css.IndexOf("@layer pm.", StringComparison.Ordinal));
         Assert.Contains("animation: fade 0.5s both;", Layers(css)["pm.base"]);
         Assert.Contains("same", Assert.Throws<InvalidOperationException>(() => CssEmitter.Emit([typeof(DuplicateKeyframes)])).Message);
+    }
+
+    [Fact]
+    public void A_nested_block_in_a_keyframes_step_fails_the_build()
+    {
+        var message = Assert.Throws<InvalidOperationException>(() => CssEmitter.Emit([typeof(NestedKeyframes)])).Message;
+        Assert.Contains("'pulse' (NestedKeyframes.Pulse): step 'to'", message);
     }
 
     [Fact]

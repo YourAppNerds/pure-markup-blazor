@@ -64,7 +64,7 @@ Div().Class("raw").Class(CardCss.Card).Set(CardCss.Progress, Percent(40))   // c
 - Also `.Nest`, `.Is`, `.Before`, `.Container`, `.Supports`, `Css.Global`, `Css.FontFace`, `Css.Keyframes`, `Css.ImportLayer`, and `.Style(s => ...)` inline.
 - `Css.Keyframes("fade-in", k => k.At("from", s => s.Opacity(0)).At("to", s => s.Opacity(1)))` writes an `@keyframes` with that
   fixed name, outside the layers (like `@font-face`). Its string form is the name: `.Prop("animation", $"{FadeIn} 0.5s both")`.
-  Two keyframes with one name fail the build.
+  Two keyframes with one name, or a nested block (`.Hover`, `.Media`, ...) in a step, fail the build.
 - Setup: the package imports `build/PureMarkup.Blazor.targets` itself (project references in the repo import it, as
   `samples/Directory.Build.targets` does); add `using PureMarkup.Blazor.Styling;`.
 
@@ -121,7 +121,7 @@ Comp<InputText>().Use(AppPresets.Field).Bind(() => Model.Name)
   applies on the re-render that follows (static-field presets record again too). Then the stylesheets are rewritten (see Hot Reload).
 
 ## Hot Reload
-Under `dotnet watch`, an edited rule body (`Css.Rule(r => ...)`; `Css.Global` and `Css.FontFace` bodies work the same way) or
+Under `dotnet watch`, an edited rule body (`Css.Rule(r => ...)`; `Css.Global`, `Css.FontFace` and `Css.Keyframes` bodies work the same way) or
 preset lambda (a rule newly used in a preset gets its `-p` copy) shows up in the browser without a restart. Checked in the
 sample: static SSR and WebAssembly pages, server and `.Client` stylesheets.
 - How: a Debug build (`Optimize` not `true`) records the path of `obj/.../pmcss/{Assembly}.pm.css` as

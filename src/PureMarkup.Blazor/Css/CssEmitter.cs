@@ -132,6 +132,8 @@ public static class CssEmitter
                     _keyframes.Append("/* ").Append(source).AppendLine(" */").Append("@keyframes ").Append(k.Name).AppendLine(" {");
                     foreach (var (at, body) in steps.Steps)
                     {
+                        if (body.Children.Count > 0)
+                            throw new InvalidOperationException($"@keyframes '{k.Name}' ({source}): step '{at}' has a nested block (.Hover, .Media, .Nest, ...). A step takes declarations only.");
                         _keyframes.Append("  ").Append(at).AppendLine(" {");
                         foreach (var d in body.Declarations) _keyframes.Append("    ").Append(d.Key).Append(": ").Append(d.Value).AppendLine(";");
                         _keyframes.AppendLine("  }");
