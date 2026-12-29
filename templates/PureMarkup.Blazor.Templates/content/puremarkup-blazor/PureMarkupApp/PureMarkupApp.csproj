@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="PureMarkup.Blazor" Version="0.1.0-preview.3" />
+    <PackageReference Include="PureMarkup.Blazor" Version="0.1.0-preview.4" />
 <!--#if (UseWebAssembly) -->
     <ProjectReference Include="..\PureMarkupApp.Client\PureMarkupApp.Client.csproj" />
 <!--#if (IsNet11) -->
