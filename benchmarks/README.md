@@ -18,6 +18,10 @@ Ratios are Markup / Razor. Spike A's numbers are in brackets.
 
 `--verify`: HTML identical to Razor for every variant. Frames: table 17,005 Razor vs 14,015; page 334 vs 533 (326 with `Static`).
 
+These results predate [folding](../docs/folding.md), which Release builds now do by default: the page is 290 frames with it. The
+server timings were not measured again; the browser ones were (see [docs/wasm-benchmark.md](../docs/wasm-benchmark.md#page200-with-folding)).
+To reproduce the table above, build with `-p:PureMarkupFold=false`.
+
 ## CSS in C# (2026-11-13, M1 CSS core)
 `MarkupRules` is the table with `.Class(rule)` instead of class strings (`Page200` has no rules variant and reruns `Markup`).
 Rule bodies never run at render; `.Class(rule)` adds the precomputed class string.
@@ -35,8 +39,8 @@ machine's noise: in the same 15-iteration run, `Page200` `MarkupRules` (identica
 - Nodes are struct handles into per-render arrays that are pooled per thread, so building allocates nothing after warm-up.
   What is left is what Razor also allocates: handler closures, boxed keys and attribute values, `ToString` of numbers.
 - The table's first render is lower than Razor's on this machine and has gen-2 collections in both; treat it as noise until a longer run explains it. In the browser the gap comes from Razor's whitespace markup frames between cells (see [docs/wasm-benchmark.md](../docs/wasm-benchmark.md)).
-- The page gap is frame count: Razor folds static HTML into markup frames at compile time. `Static(...)` recovers it by hand;
-  a generator pass that folds constant subtrees into `H.Markup(...)` is the planned fix.
+- The page gap is frame count: Razor folds static HTML into markup frames at compile time. Since 2026-12-28 a source generator
+  does the same in Release builds ([docs/folding.md](../docs/folding.md)); `Static(...)` recovers it by hand.
 - WebAssembly (interpreter and AOT, both cases, rules and presets): `node benchmarks/wasm-bench.mjs`, results in [docs/wasm-benchmark.md](../docs/wasm-benchmark.md).
 
 ## Presets (2026-11-19, M3a)

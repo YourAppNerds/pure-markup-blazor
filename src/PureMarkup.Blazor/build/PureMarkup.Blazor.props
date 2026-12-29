@@ -3,4 +3,8 @@
   <PropertyGroup>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);PureMarkup.Blazor.Generated</InterceptorsNamespaces>
   </PropertyGroup>
+  <!-- Optimized builds write constant markup as HTML (FoldGenerator). Set PureMarkupFold=false to turn it off. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="PureMarkupFold" />
+  </ItemGroup>
 </Project>

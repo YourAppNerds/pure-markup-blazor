@@ -26,6 +26,7 @@ public sealed class Counter : MarkupComponent
   `.Key`, `.Ref`, `.RenderMode`, and the untyped `.Param`, `.Fragment`, `.Callback`.
 - Presets: `Preset.Once<ButtonElement>(p => p.Class(...))`, `.Use`, `.With`, `.New`, `.ClassReplace` ([docs/styling.md](docs/styling.md#presets)).
 - `If`, `ForEach(items, key, body)`, `Fragment`, `Content(RenderFragment)`, `Static(static () => ...)`, `Markup`, `Doctype`.
+- Constant markup is folded to HTML at compile time in Release builds, as Razor does ([docs/folding.md](docs/folding.md)).
 - `.Bind(() => model.Name)` on inputs, with no `Expression.Compile()`: a source generator intercepts the call; other shapes use a reflection walk.
   `.Bind(() => v, x => v = x)` on elements.
 - `MarkupComponent`, `MarkupLayout`, and `[InteractiveServer]`, `[InteractiveWebAssembly]`, `[InteractiveAuto]`.

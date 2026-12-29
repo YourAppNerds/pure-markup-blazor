@@ -57,7 +57,9 @@ public sealed class Toggle : MarkupComponent
 
     protected override Node Render() => Div().Children(
         Button().Id("first").Use(UseDanger ? TestPresets.Danger : TestPresets.Small).Type(ButtonType.Submit).Text("go"),
-        Span().Id("after").Text("sibling"));
+        Span().Id("after").Text(Sibling));
+
+    public string Sibling { get; set; } = "sibling";
 }
 
 public sealed class Clicks : MarkupComponent

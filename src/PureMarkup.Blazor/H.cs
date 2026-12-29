@@ -25,7 +25,6 @@ public static partial class H
     public static Node Text(object? value) => Text(value?.ToString());
 
     /// <summary>Raw HTML, written as one markup frame. Not encoded: never pass user input.</summary>
-    /// <remarks>Also the hook for the planned generator pass that folds constant subtrees into markup at compile time.</remarks>
     public static Node Markup(string? html) => RenderArena.Current.NewNode(NodeKind.Markup, html);
 
     /// <summary><c>&lt;!DOCTYPE html&gt;</c>, for a host page written as a component.</summary>

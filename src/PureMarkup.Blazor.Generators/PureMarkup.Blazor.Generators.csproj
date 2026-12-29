@@ -12,6 +12,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <!-- One hash for generator and runtime. -->
     <Compile Include="../PureMarkup.Blazor/Css/CssNames.cs" Link="CssNames.cs" />
+    <!-- FoldGenerator: elements, and which attribute each typed method writes. -->
+    <EmbeddedResource Include="../PureMarkup.Blazor/Html/html.data" LogicalName="PureMarkup.Blazor.Generators.html.data" />
     <InternalsVisibleTo Include="PureMarkup.Blazor.Tests" />
   </ItemGroup>
 

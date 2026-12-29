@@ -25,6 +25,10 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+  <!-- As in build/PureMarkup.Blazor.props. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="PureMarkupFold" />
+  </ItemGroup>
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
     <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
   </ItemGroup>

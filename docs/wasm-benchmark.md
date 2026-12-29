@@ -74,6 +74,20 @@ up to 10% between runs, single-sample ones more.
 | BuildRenderTree only, AOT | 12 us | 30-35 us (2.44-2.87x) | 21-22 us (1.68-1.79x) |
 | First render, AOT | 1.0-1.1 ms | 0.7-0.8 ms | 0.8 ms |
 
+### Page200 with folding
+Measured 2026-12-28 on the same PC, .NET 10.0.15, two runs each. The table above predates [folding](folding.md), which is now on by
+default in Release builds. "Off" is `PureMarkupFold=false`. Razor is the range over all four runs of a mode; ratios are taken
+within a run.
+
+| | Razor | Markup, off | Markup, folded | MarkupStatic, folded |
+|---|--:|--:|--:|--:|
+| Re-render, interpreter | 74-77 us | 187-189 us (2.43-2.51x) | 109-111 us (**1.45-1.47x**) | 107-108 us (1.41-1.45x) |
+| BuildRenderTree only, interpreter | 29-30 us | 110 us (3.68-3.75x) | 61 us (2.05-2.09x) | 62 us (2.09-2.11x) |
+| First render, interpreter | 1.0-1.1 ms | 1.1-1.3 ms | 0.8-0.9 ms | 0.8 ms |
+| Re-render, AOT | 18 us | 38-41 us (2.11-2.24x) | 22 us (**1.22-1.24x**) | 23-24 us (1.30x) |
+| BuildRenderTree only, AOT | 8-9 us | 24-25 us (2.89-3.05x) | 13-14 us (1.53-1.57x) | 13-14 us (1.53-1.57x) |
+| First render, AOT | 0.7 ms | 0.6-0.7 ms | 0.6 ms | 0.5-0.6 ms |
+
 Findings:
 - Table re-render: about 1.25-1.35x Razor under the interpreter and 1.11x under AOT, close to the server (1.13x).
   Absolute times are lower than in the first version of this page (11.3 ms Razor re-render): the harness changed (rotated
@@ -81,8 +95,9 @@ Findings:
 - `MarkupRules` costs the same as `Markup`, as on the server.
 - `MarkupPresets` was +1.2 to 1.4 ms per re-render over `MarkupRules` in these runs (+0.4 ms under AOT). Explained and
   mostly fixed since, see [What a preset costs](#what-a-preset-costs).
-- Page200 is the weak case, as on the server (2.5x): Razor folds static HTML into markup frames, PureMarkup writes every
-  element. `Static(...)` recovers most of it (1.35-1.7x); the planned generator pass that folds constant subtrees would too.
+- Page200 was the weak case, as on the server (2.5x): Razor folds static HTML into markup frames, PureMarkup wrote every
+  element. Release builds now fold constant subtrees too, which brings a re-render to about 1.45x (interpreter) and 1.23x (AOT),
+  the same as writing `Static(...)` by hand.
 - Presets record on first use: the first round's `MarkupPresets` first render is a few ms above its median.
 
 ## What a preset costs

@@ -104,14 +104,18 @@ public sealed class StaticPageStatic : MarkupComponent
 {
     protected override Node Render() => Main().Children(
         Static(static () => Nav().Class("n").Children(A().Href("/a?x=1&y=2").Text("A & B"), Br(), Input().Disabled())),
-        P().Text("dynamic"));
+        P().Text(Title));
+
+    public string Title { get; set; } = "dynamic";
 }
 
 public sealed class StaticPagePlain : MarkupComponent
 {
     protected override Node Render() => Main().Children(
         Nav().Class("n").Children(A().Href("/a?x=1&y=2").Text("A & B"), Br(), Input().Disabled()),
-        P().Text("dynamic"));
+        P().Text(Title));
+
+    public string Title { get; set; } = "dynamic";
 }
 
 public sealed class CapturingStatic : MarkupComponent
