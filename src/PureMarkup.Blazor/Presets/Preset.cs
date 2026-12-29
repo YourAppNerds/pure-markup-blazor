@@ -56,6 +56,9 @@ public sealed class Preset<T> : IPreset where T : struct
 
     PresetData IPreset.Data => Data;
 
+    /// <summary>True when this preset was created from exactly this base and this delegate instance.</summary>
+    internal bool IsFrom(Preset<T>? @base, Func<T, T> build) => ReferenceEquals(_build, build) && ReferenceEquals(_base, @base);
+
     private PresetData Record()
     {
         var a = RenderArena.EnterRecording();
@@ -184,14 +187,27 @@ internal static class PresetCache
 {
     private static readonly ConcurrentDictionary<(object? Base, Delegate Build), object> Cache = new();
 
+    // The same presets by delegate instance. The compiler caches a non-capturing lambda, so a getter passes the same instance
+    // every time, and this lookup skips Delegate.GetHashCode/Equals, which dominate the cost of .Use in WebAssembly.
+    // Only the instance a preset was created from is added: equal delegates made anew on each call must not pile up here.
+    private static readonly ConcurrentDictionary<object, object> ByInstance = new(ReferenceEqualityComparer.Instance);
+
     public static Preset<T> Get<T>(Preset<T>? @base, Func<T, T> build) where T : struct
     {
         ArgumentNullException.ThrowIfNull(build);
-        if (Cache.TryGetValue((@base, build), out var hit)) return (Preset<T>)hit;
+        // One lambda may be used with several bases: only one of those presets is found here, the others below.
+        if (ByInstance.TryGetValue(build, out var known) && known is Preset<T> p && p.IsFrom(@base, build)) return p;
+        if (Cache.TryGetValue((@base, build), out var hit)) return Remember((Preset<T>)hit, @base, build);
         // A capturing lambda is a new delegate on every call, so it would add a preset per call and never hit.
         if (build.Target is { } t && !IsCachedLambdaClass(t.GetType()))
             throw new ArgumentException("A preset lambda must capture nothing (no locals, no 'this'); mark it 'static'.", nameof(build));
-        return (Preset<T>)Cache.GetOrAdd((@base, build), static (_, s) => new Preset<T>(s.@base, s.build), (@base, build));
+        return Remember((Preset<T>)Cache.GetOrAdd((@base, build), static (_, s) => new Preset<T>(s.@base, s.build), (@base, build)), @base, build);
+    }
+
+    private static Preset<T> Remember<T>(Preset<T> preset, Preset<T>? @base, Func<T, T> build) where T : struct
+    {
+        if (preset.IsFrom(@base, build)) ByInstance.TryAdd(build, preset);
+        return preset;
     }
 
     private static bool IsCachedLambdaClass(Type t) => t.Name == "<>c" || t.Name.StartsWith("<>c`", StringComparison.Ordinal);
@@ -206,7 +222,9 @@ internal static class PresetCache
     internal static void Clear()
     {
         foreach (var p in Cache.Values) ((IPreset)p).Reset();
+        foreach (var p in ByInstance.Values) ((IPreset)p).Reset();
         Cache.Clear();
+        ByInstance.Clear();
     }
 }
 

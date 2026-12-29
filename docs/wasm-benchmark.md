@@ -7,7 +7,8 @@ Two cases, each written as `.razor` (`benchmarks/Baseline/`) and in PureMarkup (
 These are the same files the server benchmark uses.
 - **Table1000**: 1,000 rows (4 cells per row, a keyed row with a click handler, a link per row). Variants: `Markup`,
   `MarkupRules` (build-time CSS rules instead of class strings) and `MarkupPresets` (rules plus 2,000 `.Use(preset)` per
-  render). `RazorCompact` (`benchmarks/WasmBench/Table1000Compact.razor`, browser only) is the Razor table with each row on
+  render), plus two diagnostics for the cost of presets: `PresetInline` (the same output as `MarkupPresets`, no presets) and
+  `PresetFields` (the presets read from static fields instead of getters). `RazorCompact` (`benchmarks/WasmBench/Table1000Compact.razor`, browser only) is the Razor table with each row on
   one line: a diagnostic for the first render, see below.
 - **Page200**: a ~200-line page with 9 sections and 9 child components. Variants: `Markup` and `MarkupStatic` (static
   subtrees in `Static(...)`).
@@ -78,12 +79,25 @@ Findings:
   Absolute times are lower than in the first version of this page (11.3 ms Razor re-render): the harness changed (rotated
   order, a wrapper element, .NET 10.0.15), so compare ratios, not times, across dates.
 - `MarkupRules` costs the same as `Markup`, as on the server.
-- `MarkupPresets` is slower here, unlike on the server (no difference there): +1.2 to 1.4 ms per re-render under the
-  interpreter and +0.4 ms under AOT, for 2,000 `.Use` per render. Applying a preset (class merge, attribute override checks
-  in `MarkupRenderer.WriteElementAttrs`) is not free in WebAssembly. Open: profile `.Use` on WASM.
+- `MarkupPresets` was +1.2 to 1.4 ms per re-render over `MarkupRules` in these runs (+0.4 ms under AOT). Explained and
+  mostly fixed since, see [What a preset costs](#what-a-preset-costs).
 - Page200 is the weak case, as on the server (2.5x): Razor folds static HTML into markup frames, PureMarkup writes every
   element. `Static(...)` recovers most of it (1.35-1.7x); the planned generator pass that folds constant subtrees would too.
 - Presets record on first use: the first round's `MarkupPresets` first render is a few ms above its median.
+
+## What a preset costs
+Measured 2026-12-28, interpreter only, same PC, .NET 10.0.14 build, two runs each before and after the fix. Compare
+`MarkupPresets` with `PresetInline`, not with `MarkupRules`: the mail preset adds a `rel` attribute to 1,000 links.
+
+| Table1000, interpreter | MarkupRules | PresetInline | PresetFields | MarkupPresets before | MarkupPresets after |
+|---|--:|--:|--:|--:|--:|
+| Re-render (build + diff + DOM) | 6.2-6.3 ms | 6.3-6.4 ms | 6.5-6.7 ms | 7.2-7.4 ms | 6.7-6.8 ms |
+| BuildRenderTree only | 3.5 ms | 3.6 ms | 3.7-3.9 ms | 4.4-4.5 ms | 3.9-4.0 ms |
+
+Most of the cost was not in applying the preset. A preset getter calls `Preset.Once` on every use, which looked the preset up
+by hashing and comparing the delegate: 0.6 to 0.7 ms per 2,000 uses. The lookup now goes by delegate instance first, which
+costs about 0.2 ms. `.Use` and the merge in `MarkupRenderer.WriteElementAttrs` take another 0.2 ms. In all, a preset costs
+about 0.2 us per use in BuildRenderTree, down from 0.4 us. AOT was not measured again.
 
 ## Why the table's first render is lower than Razor's
 Explained: it is not PureMarkup being fast, it is the Razor baseline doing more DOM work. `Table1000.razor` has the cells

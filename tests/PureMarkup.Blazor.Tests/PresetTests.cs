@@ -240,6 +240,29 @@ public class PresetTests
     }
 
     [Fact]
+    public void Preset_lookup_tells_bases_and_equal_delegates_apart()
+    {
+        Func<ButtonElement, ButtonElement> build = static p => p.Class("shared");
+        var root = Preset.Once(build);
+        var onPrimary = TestPresets.Primary.With(build);
+        var onSmall = TestPresets.Small.With(build);
+        for (var i = 0; i < 2; i++) // the second pass reads what the first one cached
+        {
+            Assert.Same(root, Preset.Once(build));
+            Assert.Same(onPrimary, TestPresets.Primary.With(build));
+            Assert.Same(onSmall, TestPresets.Small.With(build));
+        }
+        Assert.NotSame(root, onPrimary);
+        Assert.NotSame(onPrimary, onSmall);
+
+        // A new delegate for the same method is the same preset.
+        var again = (Func<ButtonElement, ButtonElement>)Delegate.CreateDelegate(build.GetType(), build.Target, build.Method);
+        Assert.NotSame(build, again);
+        Assert.Same(root, Preset.Once(again));
+        Assert.Same(root, Preset.Once(build));
+    }
+
+    [Fact]
     public void HotReload_DropsPresetsAndTheirRecordedWrites()
     {
         var getter = TestPresets.Danger;

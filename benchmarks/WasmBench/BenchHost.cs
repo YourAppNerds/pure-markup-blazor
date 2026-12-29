@@ -36,6 +36,9 @@ public sealed class BenchHost : ComponentBase
             new("Markup", typeof(MarkupTable1000), string.Format(RowJs, "selected")),
             new("MarkupRules", typeof(MarkupTable1000Rules), string.Format(RowJs, BenchCss.Selected.ClassName)),
             new("MarkupPresets", typeof(MarkupTable1000Presets), string.Format(RowJs, BenchCss.Selected.ClassName)),
+            // Diagnostics: the presets' output written inline, and the presets read from static fields.
+            new("PresetInline", typeof(MarkupTable1000PresetInline), string.Format(RowJs, BenchCss.Selected.ClassName)),
+            new("PresetFields", typeof(MarkupTable1000PresetFields), string.Format(RowJs, BenchCss.Selected.ClassName)),
             // Diagnostic: Razor without the whitespace text between cells (see Table1000Compact.razor).
             new("RazorCompact", typeof(Table1000Compact), string.Format(RowJs, "selected")),
         ], "10", "20", 1),
